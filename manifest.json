@@ -3,10 +3,10 @@
     "loading_order": 90,
     "requires": [],
     "optional": [],
-    "js": "index.js?v=0.5.3",
-    "css": "style.css?v=0.5.3",
+    "js": "index.js?v=0.5.4",
+    "css": "style.css?v=0.5.4",
     "author": "Codex",
-    "version": "0.5.3",
+    "version": "0.5.4",
     "hooks": {
         "activate": "activateIfLine"
     }

@@ -404,6 +404,16 @@ function ensureDialog() {
               <small class="ifline-compare-hint">勾选两条线路后点“对比所选线路”。对比会忽略开局一轮，并按当前用户名和角色名处理 {{user}}、{{char}}。</small>
               <div class="ifline-suggestions" hidden></div>
               <div class="ifline-comparison" hidden></div>
+              <section class="ifline-summary-panel" hidden>
+                <div class="ifline-summary-header">
+                    <div>
+                        <strong>线路摘要</strong>
+                        <small class="ifline-summary-line-name"></small>
+                    </div>
+                    <button class="ifline-summary-generate" type="button">生成摘要</button>
+                </div>
+                <div class="ifline-summary-content"></div>
+              </section>
               <div class="ifline-list"></div>
               <section class="ifline-line-notes">
                 <label for="ifline-note">当前线路备注</label>
@@ -503,6 +513,13 @@ function ensureDialog() {
     dialog.querySelector('.ifline-save-secret').addEventListener('click', saveCustomApiSecret);
     dialog.querySelector('.ifline-ai-suggestions').addEventListener('click', generateBranchSuggestions);
     dialog.querySelector('.ifline-compare-selected').addEventListener('click', compareSelectedLines);
+    dialog.querySelector('.ifline-summary-generate').addEventListener('click', () => {
+        const context = getChatContext();
+        if (!context) return;
+        const state = ensureState(context);
+        const line = getActiveLine(state);
+        if (line) generateBranchSummary(line.id);
+    });
     dialog.querySelector('.ifline-import').addEventListener('click', () => dialog.querySelector('.ifline-import-file').click());
     dialog.querySelector('.ifline-import-file').addEventListener('change', importBranchFile);
     document.body.appendChild(dialog);
@@ -538,6 +555,10 @@ function renderDialog() {
     const overrideInput = currentDialog.querySelector('.ifline-override-text');
     const noteInput = currentDialog.querySelector('.ifline-note-text');
     const tagsInput = currentDialog.querySelector('.ifline-tags-text');
+    const summaryPanel = currentDialog.querySelector('.ifline-summary-panel');
+    const summaryLineName = currentDialog.querySelector('.ifline-summary-line-name');
+    const summaryContent = currentDialog.querySelector('.ifline-summary-content');
+    const summaryGenerate = currentDialog.querySelector('.ifline-summary-generate');
     const context = getChatContext();
     list.replaceChildren();
     const comparison = currentDialog.querySelector('.ifline-comparison');
@@ -554,6 +575,9 @@ function renderDialog() {
         noteInput.disabled = true;
         tagsInput.value = '';
         tagsInput.disabled = true;
+        summaryPanel.hidden = true;
+        summaryContent.textContent = '';
+        summaryGenerate.disabled = true;
         applyWorldbookOverridePrompt(null);
         const empty = document.createElement('p');
         empty.className = 'ifline-empty';
@@ -574,6 +598,12 @@ function renderDialog() {
     noteInput.value = activeLine?.note ?? '';
     tagsInput.disabled = false;
     tagsInput.value = (activeLine?.tags ?? []).join(', ');
+    summaryPanel.hidden = false;
+    summaryLineName.textContent = activeLine ? `· ${getLineName(activeLine)}` : '';
+    summaryContent.textContent = activeLine?.summary || '还没有摘要。点击“生成摘要”，让 AI 总结这条线路的关键事件、人物关系、伏笔和当前局面。';
+    summaryContent.classList.toggle('is-empty', !activeLine?.summary);
+    summaryGenerate.disabled = !activeLine;
+    summaryGenerate.textContent = activeLine?.summary ? '重做摘要' : '生成摘要';
     applyWorldbookOverridePrompt(state);
     currentDialog.querySelector('.ifline-compare-selected').disabled = selectedForCompare.size !== 2;
     for (const { line, depth } of listLines(state)) {
@@ -607,7 +637,7 @@ function renderDialog() {
         if (line.summary) {
             const summary = document.createElement('small');
             summary.className = 'ifline-summary';
-            summary.textContent = `摘要：${line.summary}`;
+            summary.textContent = `摘要预览：${line.summary}`;
             info.appendChild(summary);
         }
         if (line.tags?.length) {
@@ -1069,6 +1099,20 @@ async function generateBranchSummary(lineId) {
     } catch (error) {
         console.error('[IF线] Branch summary failed', error);
         notify('error', `摘要生成失败：${error.message}`);
+    }
+    if (dialog && !dialog.hidden) {
+        const summaryPanel = dialog.querySelector('.ifline-summary-panel');
+        const summaryLineName = dialog.querySelector('.ifline-summary-line-name');
+        const summaryContent = dialog.querySelector('.ifline-summary-content');
+        const summaryGenerate = dialog.querySelector('.ifline-summary-generate');
+        if (summaryPanel && summaryContent) {
+            summaryPanel.hidden = false;
+            summaryLineName.textContent = `· ${getLineName(line)}`;
+            summaryContent.textContent = line.summary || '还没有摘要。';
+            summaryContent.classList.toggle('is-empty', !line.summary);
+            summaryGenerate.disabled = false;
+            summaryGenerate.textContent = line.summary ? '重做摘要' : '生成摘要';
+        }
     }
     renderDialog();
 }
